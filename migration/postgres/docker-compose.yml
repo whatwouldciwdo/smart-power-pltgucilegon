@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: public.ecr.aws/supabase/postgres:17.6.1.158
+    pull_policy: never
+    container_name: smartpower-postgres
+    restart: unless-stopped
+    command: ["postgres", "-c", "listen_addresses=*"]
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smartpower}
+      POSTGRES_USER: ${POSTGRES_USER:-smartpower}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartpower_dev_change_me}
+      TZ: ${TZ:-Asia/Jakarta}
+      PGTZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - smartpower_pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smartpower} -d ${POSTGRES_DB:-smartpower}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  smartpower_pgdata:
+    name: smartpower_pgdata

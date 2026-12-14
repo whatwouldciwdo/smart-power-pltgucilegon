@@ -1,0 +1,41 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & builds
+node_modules/
+dist/
+*.tsbuildinfo
+*.log
+__pycache__/
+*.pyc
+
+# Runtime uploads & local deploy bundles
+modern/backend/uploads/*
+!modern/backend/uploads/.gitkeep
+modern/backend/logs/
+deploy-smartpower/
+deploy-smartpower.zip
+*.zip
+*.tar.gz
+*.sql.gz
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Exclude legacy PHP / XAMPP files (only modernized v2 stack is tracked)
+/Conn/
+/Dev/
+/FM/
+/css/
+/images/
+/img/
+/js/
+/pg/
+/*.php
+/login.html
+/jquery-1.7.min.js
+/solarpv.sql.gz
