@@ -69,7 +69,7 @@ export function nextStaggerIndex(): number {
   return idx;
 }
 
-export function staggerDelayMs(index: number, stepMs = 24, maxMs = 1100): number {
+export function staggerDelayMs(index: number, stepMs = 12, maxMs = 420): number {
   return Math.min(index * stepMs, maxMs);
 }
 
@@ -95,7 +95,7 @@ export function whenVisible(
         timeoutId = window.setTimeout(start, delayMs);
       }
     },
-    { rootMargin: '60px' }
+    { rootMargin: '280px' }
   );
   observer.observe(el);
   return () => {

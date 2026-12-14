@@ -196,7 +196,7 @@ export function Layout({
       {/* Solentra Top Navigation Shell */}
       <header
         ref={headerRef}
-        className="sticky top-0 z-40 w-full border-b border-[var(--sp-border)] bg-[var(--sp-surface-glass)] backdrop-blur-xl"
+        className="sticky top-0 z-40 w-full border-b border-[var(--sp-border)] bg-[var(--sp-surface)]/95 transform-gpu"
       >
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
           {/* Left: Brand */}

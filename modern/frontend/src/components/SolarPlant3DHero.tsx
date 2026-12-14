@@ -576,7 +576,7 @@ export function SolarPlant3DHero({
           type="button"
           onClick={() => controlsApiRef.current?.resetCamera()}
           aria-label={tx('Reset kamera 3D', 'Reset 3D camera')}
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 backdrop-blur-md text-white hover:bg-white/20"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[#0B173D]/75 text-white hover:bg-[#14255C]/85"
         >
           <PixelRotateIcon className="h-3.5 w-3.5" />
         </button>
@@ -604,7 +604,7 @@ export function SolarPlant3DHero({
             type="button"
             onClick={() => controlsApiRef.current?.zoomIn()}
             aria-label="Perbesar model 3D"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 backdrop-blur-md text-white hover:bg-white/20"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[#0B173D]/75 text-white hover:bg-[#14255C]/85"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -612,14 +612,14 @@ export function SolarPlant3DHero({
             type="button"
             onClick={() => controlsApiRef.current?.zoomOut()}
             aria-label="Perkecil model 3D"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-white/10 backdrop-blur-md text-white hover:bg-white/20"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/20 bg-[#0B173D]/75 text-white hover:bg-[#14255C]/85"
           >
             <Minus className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Right-Middle Frosted Glass Efficiency Rate Overlay */}
-        <div className="pointer-events-auto w-[166px] sm:w-[184px] rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.3)]">
+        <div className="pointer-events-auto w-[166px] sm:w-[184px] rounded-2xl border border-white/20 bg-[#0A1538]/80 p-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.35)]">
           <div className="text-[11px] font-medium text-blue-100/85">
             {tx('Tingkat Efisiensi', 'Efficiency Rate')}
           </div>

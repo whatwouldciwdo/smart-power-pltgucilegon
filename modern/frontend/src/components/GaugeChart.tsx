@@ -42,7 +42,7 @@ export const GaugeChart = memo(function GaugeChart({
     let chart: echarts.ECharts | null = null;
     const handleResize = () => chart?.resize();
 
-    const cancelWait = whenVisible(el, staggerDelayMs(order, 70, 1400), () => {
+    const cancelWait = whenVisible(el, staggerDelayMs(order, 24, 360), () => {
       chart = echarts.init(el);
       chartRef.current = chart;
       window.addEventListener('resize', handleResize);
