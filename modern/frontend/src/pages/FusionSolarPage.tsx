@@ -781,7 +781,7 @@ export function FusionSolarPage({
                   </div>
 
                   {activeStrings.length > 0 ? (
-                    <AnalyticsChart option={stringChartOption} height={248} />
+                    <AnalyticsChart option={stringChartOption} resetKey={stringMode} height={248} />
                   ) : (
                     <div className="py-16 text-center text-xs text-[var(--sp-text-muted)]">
                       {tx('Belum ada data string PV aktif (malam hari atau menunggu sync).', 'No active PV string readings yet.')}
@@ -825,7 +825,7 @@ export function FusionSolarPage({
                     </div>
                   </div>
 
-                  <AnalyticsChart option={gridChartOption} height={248} />
+                  <AnalyticsChart option={gridChartOption} resetKey={gridMode} height={248} />
                 </article>
               </section>
 

@@ -897,7 +897,11 @@ export function BuildingDetailPage({ liveMeters }: BuildingDetailPageProps) {
             </div>
           </div>
 
-          <AnalyticsChart option={diagChartOption} height={252} />
+          <AnalyticsChart
+            option={diagChartOption}
+            resetKey={`${activeMeter.code}-${diagTab}`}
+            height={252}
+          />
         </article>
       </section>
 

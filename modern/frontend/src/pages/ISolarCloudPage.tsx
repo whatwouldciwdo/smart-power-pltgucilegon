@@ -905,6 +905,7 @@ export function ISolarCloudPage({
 
                     <AnalyticsChart
                       option={fleetChartOption}
+                      resetKey={fleetMode}
                       height={250}
                       onPointClick={({ dataIndex }) => {
                         if (dataIndex !== undefined && inverterDevices[dataIndex]) {
@@ -979,7 +980,7 @@ export function ISolarCloudPage({
                       </div>
                     </div>
 
-                    <AnalyticsChart option={phaseChartOption} height={205} />
+                    <AnalyticsChart option={phaseChartOption} resetKey={`${phaseMode}-${activeInverter?.psKey ?? ''}`} height={205} />
                   </article>
                 </section>
               )}

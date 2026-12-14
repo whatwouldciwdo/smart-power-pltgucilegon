@@ -37,11 +37,50 @@ export function useTelemetrySocket(enabled: boolean) {
   const [lastFusionUpdate, setLastFusionUpdate] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const pendingRef = useRef<Partial<Record<MeterCode, MeterSnapshot>>>({});
+  const flushTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     let disposed = false;
     let ws: WebSocket | null = null;
+
+    const scheduleFlush = () => {
+      if (flushTimerRef.current !== null) return;
+      flushTimerRef.current = window.setTimeout(() => {
+        flushTimerRef.current = null;
+        if (disposed) return;
+        const batch = pendingRef.current;
+        const keys = Object.keys(batch) as MeterCode[];
+        if (keys.length === 0) return;
+        pendingRef.current = {};
+        setLiveMeters((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          for (const k of keys) {
+            const incoming = batch[k];
+            if (!incoming) continue;
+            const cur = prev[k];
+            if (
+              !cur ||
+              cur.pwr !== incoming.pwr ||
+              cur.kwh !== incoming.kwh ||
+              cur.e_del !== incoming.e_del ||
+              cur.frq !== incoming.frq ||
+              cur.i_cap !== incoming.i_cap ||
+              cur.v_lavg !== incoming.v_lavg ||
+              cur.i_avg !== incoming.i_avg ||
+              cur.v_rn !== incoming.v_rn ||
+              cur.i_r !== incoming.i_r
+            ) {
+              next[k] = incoming;
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }, 1800);
+    };
 
     const connect = () => {
       if (disposed) return;
@@ -67,12 +106,11 @@ export function useTelemetrySocket(enabled: boolean) {
             | { type: 'isolar_update'; ts: string }
             | { type: 'fusionsolar_update'; ts: string };
           if (msg.type === 'snapshot') {
+            pendingRef.current = {};
             setLiveMeters(msg.meters);
           } else if (msg.type === 'meter_update') {
-            setLiveMeters((prev) => ({
-              ...prev,
-              [msg.meter.meter_code]: msg.meter,
-            }));
+            pendingRef.current[msg.meter.meter_code] = msg.meter;
+            scheduleFlush();
           } else if (msg.type === 'isolar_update') {
             setLastISolarUpdate(msg.ts);
           } else if (msg.type === 'fusionsolar_update') {
@@ -88,6 +126,7 @@ export function useTelemetrySocket(enabled: boolean) {
     return () => {
       disposed = true;
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (flushTimerRef.current !== null) window.clearTimeout(flushTimerRef.current);
       ws?.close();
     };
   }, [enabled]);

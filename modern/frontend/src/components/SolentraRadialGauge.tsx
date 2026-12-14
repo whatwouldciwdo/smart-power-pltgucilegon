@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import { AnimatedNumber, useMountProgress } from './AnimatedNumber';
 
 interface SolentraRadialGaugeProps {
@@ -12,7 +12,7 @@ interface SolentraRadialGaugeProps {
   tone?: 'cobalt' | 'emerald' | 'amber' | 'rose';
 }
 
-export function SolentraRadialGauge({
+export const SolentraRadialGauge = memo(function SolentraRadialGauge({
   value,
   max,
   unit,
@@ -157,4 +157,4 @@ export function SolentraRadialGauge({
       )}
     </div>
   );
-}
+});

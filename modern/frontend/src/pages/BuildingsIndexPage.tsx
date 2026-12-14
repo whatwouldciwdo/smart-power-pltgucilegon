@@ -372,6 +372,7 @@ export function BuildingsIndexPage({ dashboard, liveMeters }: BuildingsIndexPage
 
           <AnalyticsChart
             option={comparisonOption}
+            resetKey={`${chartMode}-${filter}`}
             height={220}
             onPointClick={({ dataIndex }) => {
               if (dataIndex !== undefined && filteredCards[dataIndex]) {

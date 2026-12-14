@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { useTheme } from '../theme';
 import { nextStaggerIndex, staggerDelayMs, whenVisible } from './AnimatedNumber';
@@ -15,7 +15,7 @@ interface GaugeChartProps {
   accentColor?: string;
 }
 
-export function GaugeChart({
+export const GaugeChart = memo(function GaugeChart({
   title,
   value,
   unit,
@@ -29,6 +29,7 @@ export function GaugeChart({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const animatedOnceRef = useRef(false);
+  const lastConfigSigRef = useRef<string>('');
   const [ready, setReady] = useState(false);
   const [order] = useState(() => nextStaggerIndex());
   const { theme } = useTheme();
@@ -135,6 +136,10 @@ export function GaugeChart({
       ],
     });
 
+    const configSig = `${theme}|${min}|${max}|${yellowFrom}|${redFrom}|${unit}|${accentColor ?? ''}`;
+    const configChanged = lastConfigSigRef.current !== configSig;
+    lastConfigSigRef.current = configSig;
+
     if (reduceMotion) {
       animatedOnceRef.current = true;
       chart.setOption(buildOption(numericVal));
@@ -142,17 +147,21 @@ export function GaugeChart({
     }
 
     // Sweep from 0 only on the first render of this gauge.
-    // Later realtime updates just move the needle from where it is.
     if (!animatedOnceRef.current) {
       animatedOnceRef.current = true;
       chart.setOption(buildOption(min));
       const rafId = window.requestAnimationFrame(() => {
-        chart.setOption(buildOption(numericVal));
+        chart.setOption({ series: [{ data: [{ value: numericVal, name: title }] }] });
       });
       return () => window.cancelAnimationFrame(rafId);
     }
 
-    chart.setOption(buildOption(numericVal));
+    if (configChanged) {
+      chart.setOption(buildOption(numericVal));
+    } else {
+      // Lightweight data-only update: moves only the needle & text without redrawing axes/ticks
+      chart.setOption({ series: [{ data: [{ value: numericVal, name: title }] }] });
+    }
   }, [ready, title, value, unit, min, max, yellowFrom, redFrom, theme, accentColor]);
 
   return (
@@ -164,4 +173,4 @@ export function GaugeChart({
       aria-label={`${title}: ${value === null || value === undefined ? 'Belum ada data' : `${value.toFixed(1)} ${unit}`}`}
     />
   );
-}
+});

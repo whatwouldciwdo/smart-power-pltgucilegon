@@ -128,59 +128,96 @@ export function AnimatedNumber({
   const ref = useRef<HTMLSpanElement | null>(null);
   const currentRef = useRef(0);
   const startedRef = useRef(false);
+  const targetRef = useRef(0);
+  const validRef = useRef(false);
+  const cancelTweenRef = useRef<(() => void) | null>(null);
   const [order] = useState(() => nextStaggerIndex());
 
   const valid = typeof value === 'number' && Number.isFinite(value);
   const target = valid ? (value as number) : 0;
+  targetRef.current = target;
+  validRef.current = valid;
 
   const format = (n: number) =>
     prefix +
     (integerLocale ? Math.round(n).toLocaleString('en-US') : fmtNum(n, decimals)) +
     suffix;
+  const formatRef = useRef(format);
+  formatRef.current = format;
 
+  // Initial mount animation (runs ONCE when visible, never reset to 0 by live WebSocket ticks)
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
 
     const write = (n: number) => {
       currentRef.current = n;
-      const text = format(n);
+      const text = formatRef.current(n);
       if (el.textContent !== text) el.textContent = text;
     };
 
+    if (!validRef.current) {
+      el.textContent = '--';
+    } else if (prefersReducedMotion()) {
+      startedRef.current = true;
+      write(targetRef.current);
+      return;
+    } else {
+      write(0);
+    }
+
+    const cancelWait = whenVisible(el, staggerDelayMs(order), () => {
+      startedRef.current = true;
+      if (!validRef.current) {
+        el.textContent = '--';
+        currentRef.current = 0;
+        return;
+      }
+      cancelTweenRef.current?.();
+      cancelTweenRef.current = runTween(0, targetRef.current, durationMs, write);
+    });
+
+    return () => {
+      cancelWait();
+      cancelTweenRef.current?.();
+      cancelTweenRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Subsequent live updates (smoothly glide from current value without ever flashing to 0)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !startedRef.current) return;
+
     if (!valid) {
+      cancelTweenRef.current?.();
       el.textContent = '--';
       currentRef.current = 0;
       return;
     }
 
+    const write = (n: number) => {
+      currentRef.current = n;
+      const text = formatRef.current(n);
+      if (el.textContent !== text) el.textContent = text;
+    };
+
     if (prefersReducedMotion()) {
-      startedRef.current = true;
       write(target);
       return;
     }
 
-    let cancelTween: (() => void) | null = null;
-    let cancelWait: (() => void) | null = null;
-
-    if (!startedRef.current) {
-      write(0);
-      cancelWait = whenVisible(el, staggerDelayMs(order), () => {
-        startedRef.current = true;
-        cancelTween = runTween(0, target, durationMs, write);
-      });
-    } else {
-      cancelTween = runTween(currentRef.current, target, 450, write);
+    if (Math.abs(target - currentRef.current) < 1e-4) {
+      write(target);
+      return;
     }
 
-    return () => {
-      cancelWait?.();
-      cancelTween?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valid, target, decimals, integerLocale, prefix, suffix, durationMs]);
+    cancelTweenRef.current?.();
+    cancelTweenRef.current = runTween(currentRef.current, target, 420, write);
+  }, [valid, target, decimals, integerLocale, prefix, suffix]);
 
-  return <span ref={ref}>{valid ? format(0) : '--'}</span>;
+  return <span ref={ref} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -237,6 +274,10 @@ export function useAnimatedValue(
     };
     if (prefersReducedMotion()) {
       apply(validTarget);
+      return;
+    }
+    // Skip re-animating tiny jitter (< 0.08) after initial reveal to avoid constant React re-renders
+    if (startedRef.current && Math.abs(validTarget - currentRef.current) < 0.08) {
       return;
     }
     let cancelTween: (() => void) | null = null;
