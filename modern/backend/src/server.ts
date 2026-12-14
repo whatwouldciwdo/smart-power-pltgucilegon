@@ -82,6 +82,22 @@ async function main() {
   await app.register(isolarRoutes);
   await app.register(fusionsolarRoutes);
 
+  // Redirect legacy browser bookmarks (/SmartPower/, /SmartPower/FM/index.php, etc.) to '/'
+  // while leaving /SmartPower/Dev/* untouched for field IoT power meters.
+  for (const legacyPath of [
+    '/SmartPower',
+    '/SmartPower/',
+    '/smartpower',
+    '/smartpower/',
+    '/SmartPower/index.php',
+    '/SmartPower/login.php',
+    '/SmartPower/FM',
+    '/SmartPower/FM/',
+    '/SmartPower/FM/index.php',
+  ]) {
+    app.get(legacyPath, async (_request, reply) => reply.redirect('/'));
+  }
+
   if (hasFrontendDist) {
     app.setNotFoundHandler((request, reply) => {
       if (
