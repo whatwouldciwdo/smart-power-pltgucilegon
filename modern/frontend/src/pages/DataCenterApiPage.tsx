@@ -16,7 +16,7 @@ interface ApiKeyItem {
   createdAt: string;
 }
 
-type OnlyMode = 'all' | 'summary' | 'energy' | 'solar' | 'grid' | 'isolar' | 'fusion';
+type OnlyMode = 'all' | 'inverters' | 'summary' | 'isolar' | 'fusion' | 'meters' | 'energy';
 type UnitMode = 'kW' | 'MW';
 type PreviewTab = 'live' | 'history';
 
@@ -225,12 +225,12 @@ export function DataCenterApiPage() {
   if (unitMode !== 'kW') queryParams.set('unit', unitMode);
   const qs = queryParams.toString();
 
-  const liveEndpointUrl = `${origin}/api/v1/dc/production${qs ? `?${qs}` : ''}`;
+  const liveEndpointUrl = `${origin}/api/v1/dc/summary${qs ? `?${qs}` : ''}`;
   const historyEndpointUrl = `${origin}/api/v1/dc/history?analog_id=${histAnalogId}&start=${histStart}&end=${histEnd}&interval=${histInterval}${unitMode === 'MW' ? '&unit=MW' : ''}`;
   const activeEndpointUrl = previewTab === 'live' ? liveEndpointUrl : historyEndpointUrl;
 
-  const powerTotalUrl = `${origin}/api/v1/dc/summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
-  const energyTotalUrl = `${origin}/api/v1/dc/energy-summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
+  const invertersOnlyUrl = `${origin}/api/v1/dc/summary?only=inverters${unitMode === 'MW' ? '&unit=MW' : ''}`;
+  const arrayEndpointUrl = `${origin}/api/v1/dc/production${qs ? `?${qs}` : ''}`;
   const firstVisibleActiveKey = keys.find((k) => k.isActive && k.apiKey)?.apiKey ?? null;
   const sampleKey = createdKey?.apiKey ?? firstVisibleActiveKey ?? '<API_KEY_ANDA>';
   const curlSnippet = requireApiKey
@@ -498,33 +498,49 @@ export function DataCenterApiPage() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[var(--sp-text-muted)]">
-                <span>1 Object Total Daya Real-Time (kW/MW)</span>
+                <span>1 Timestamp · Object Key per Tag (Semua Parameter)</span>
                 <button
                   type="button"
-                  onClick={() => copyText('pwr-sum', powerTotalUrl)}
+                  onClick={() => copyText('pwr-sum', liveEndpointUrl)}
                   className="font-semibold text-[var(--sp-core)] hover:underline"
                 >
                   {copiedId === 'pwr-sum' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
                 </button>
               </div>
               <code className="block overflow-x-auto rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--sp-text)]">
-                {powerTotalUrl}
+                {liveEndpointUrl}
               </code>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[var(--sp-text-muted)]">
-                <span>1 Object Total Energi Kumulatif Historis (kWh/MWh)</span>
+                <span>Khusus Semua Parameter Inverter (Sungrow + Huawei)</span>
                 <button
                   type="button"
-                  onClick={() => copyText('eng-sum', energyTotalUrl)}
+                  onClick={() => copyText('inv-sum', invertersOnlyUrl)}
                   className="font-semibold text-[var(--sp-core)] hover:underline"
                 >
-                  {copiedId === 'eng-sum' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
+                  {copiedId === 'inv-sum' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
                 </button>
               </div>
               <code className="block overflow-x-auto rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--sp-text)]">
-                {energyTotalUrl}
+                {invertersOnlyUrl}
+              </code>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-[var(--sp-text-muted)]">
+                <span>Format Array Alternatif (Legacy / Production)</span>
+                <button
+                  type="button"
+                  onClick={() => copyText('arr-sum', arrayEndpointUrl)}
+                  className="font-semibold text-[var(--sp-core)] hover:underline"
+                >
+                  {copiedId === 'arr-sum' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
+                </button>
+              </div>
+              <code className="block overflow-x-auto rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--sp-text)]">
+                {arrayEndpointUrl}
               </code>
             </div>
 
@@ -639,12 +655,12 @@ export function DataCenterApiPage() {
               {(
                 [
                   { id: 'all', label: tx('Semua', 'All') },
+                  { id: 'inverters', label: tx('Semua Inverter', 'All Inverters') },
                   { id: 'summary', label: tx('Total Saja', 'Totals') },
-                  { id: 'energy', label: tx('Energi Kumulatif', 'Energy') },
-                  { id: 'solar', label: tx('PLTS Saja', 'Solar') },
-                  { id: 'grid', label: 'Grid' },
                   { id: 'isolar', label: 'iSolarCloud' },
                   { id: 'fusion', label: 'FusionSolar' },
+                  { id: 'meters', label: tx('7 Meter Lokal', '7 Local Meters') },
+                  { id: 'energy', label: tx('Energi', 'Energy') },
                 ] as const
               ).map((m) => (
                 <button
