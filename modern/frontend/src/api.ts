@@ -2,19 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import type { MeterCode, MeterSnapshot } from './types';
 
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const hasJsonBody = init?.body !== undefined && !(init.body instanceof FormData);
   const res = await fetch(url, {
     credentials: 'include',
+    ...init,
     headers: {
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(hasJsonBody ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers ?? {}),
     },
-    ...init,
   });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try {
-      const data = (await res.json()) as { error?: string };
-      if (data.error) msg = data.error;
+      const data = (await res.json()) as { error?: string; message?: string };
+      if (data.message) msg = data.message;
+      else if (data.error) msg = data.error;
     } catch {
       // ignore parse failure
     }
