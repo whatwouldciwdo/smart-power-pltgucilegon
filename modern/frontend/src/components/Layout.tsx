@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   Globe,
+  KeyRound,
   LogOut,
   Menu,
   Moon,
@@ -156,6 +157,11 @@ export function Layout({
       { label: tx('Profil Saya', 'My Profile'), subtitle: user.nama, to: '/profile' },
       ...(user.level <= 2
         ? [
+            {
+              label: tx('API Data Center', 'Data Center API'),
+              subtitle: tx('Kelola API Key & endpoint JSON', 'Manage API Keys & JSON endpoint'),
+              to: '/api-datacenter',
+            },
             {
               label: tx('Manajemen Pengguna', 'User Management'),
               subtitle: tx('Kelola akun operator', 'Manage operator accounts'),
@@ -508,14 +514,24 @@ export function Layout({
                   {tx('Profil Saya', 'My Profile')}
                 </Link>
                 {user.level <= 2 && (
-                  <Link
-                    to="/users"
-                    onClick={() => setOpenMenu(null)}
-                    className="flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 text-xs font-semibold text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
-                  >
-                    <Users className="h-4 w-4 text-[var(--sp-core)]" aria-hidden="true" />
-                    {tx('Manajemen Pengguna', 'User Management')}
-                  </Link>
+                  <>
+                    <Link
+                      to="/api-datacenter"
+                      onClick={() => setOpenMenu(null)}
+                      className="flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 text-xs font-semibold text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
+                    >
+                      <KeyRound className="h-4 w-4 text-[var(--sp-core)]" aria-hidden="true" />
+                      {tx('API Data Center', 'Data Center API')}
+                    </Link>
+                    <Link
+                      to="/users"
+                      onClick={() => setOpenMenu(null)}
+                      className="flex min-h-[42px] items-center gap-2.5 rounded-xl px-3 text-xs font-semibold text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
+                    >
+                      <Users className="h-4 w-4 text-[var(--sp-core)]" aria-hidden="true" />
+                      {tx('Manajemen Pengguna', 'User Management')}
+                    </Link>
+                  </>
                 )}
                 <button
                   type="button"
@@ -597,13 +613,22 @@ export function Layout({
                   {tx('Analitik', 'Analytics')}
                 </NavLink>
                 {user.level <= 2 && (
-                  <NavLink
-                    to="/users"
-                    onClick={handleCloseMobile}
-                    className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
-                  >
-                    {tx('Pengguna', 'User')}
-                  </NavLink>
+                  <>
+                    <NavLink
+                      to="/api-datacenter"
+                      onClick={handleCloseMobile}
+                      className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
+                    >
+                      {tx('API Data Center', 'Data Center API')}
+                    </NavLink>
+                    <NavLink
+                      to="/users"
+                      onClick={handleCloseMobile}
+                      className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
+                    >
+                      {tx('Pengguna', 'User')}
+                    </NavLink>
+                  </>
                 )}
               </nav>
 

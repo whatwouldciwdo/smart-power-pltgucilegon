@@ -24,6 +24,10 @@ export const config = {
   serveFrontend: (process.env.SERVE_FRONTEND ?? 'true').toLowerCase() === 'true',
   u1RatedCurrentA: Number(process.env.U1_RATED_CURRENT_A ?? 100),
   u2RatedCurrentA: Number(process.env.U2_RATED_CURRENT_A ?? 226),
+  dcApiKeys: (process.env.DC_API_KEY ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
 };
 
 export const LEVEL_LABELS: Record<number, string> = {

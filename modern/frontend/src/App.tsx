@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { BuildingDetailPage } from './pages/BuildingDetailPage';
 import { BuildingsIndexPage } from './pages/BuildingsIndexPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DataCenterApiPage } from './pages/DataCenterApiPage';
 import { FusionSolarPage } from './pages/FusionSolarPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ISolarCloudPage } from './pages/ISolarCloudPage';
@@ -120,6 +121,16 @@ export function App() {
             element={
               user.level <= 2 ? (
                 <UsersPage currentUser={user} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+          <Route
+            path="/api-datacenter"
+            element={
+              user.level <= 2 ? (
+                <DataCenterApiPage />
               ) : (
                 <Navigate to="/" replace />
               )

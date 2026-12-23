@@ -10,6 +10,7 @@ import { getSessionUser } from './auth.js';
 import { config } from './config.js';
 import { pool } from './db.js';
 import { authRoutes } from './routes/auth.js';
+import { datacenterApiRoutes, ensureDcApiKeysTable } from './routes/datacenterApi.js';
 import { devCompatRoutes } from './routes/devCompat.js';
 import { telemetryRoutes } from './routes/telemetryRoutes.js';
 import { userRoutes } from './routes/users.js';
@@ -27,6 +28,7 @@ import {
 
 async function main() {
   await fs.mkdir(config.uploadDir, { recursive: true });
+  await ensureDcApiKeysTable();
   await initTelemetryCache();
 
   const app = Fastify({
@@ -81,6 +83,7 @@ async function main() {
   await app.register(telemetryRoutes);
   await app.register(isolarRoutes);
   await app.register(fusionsolarRoutes);
+  await app.register(datacenterApiRoutes);
 
   // Redirect legacy browser bookmarks (/SmartPower/, /SmartPower/FM/index.php, etc.) to '/'
   // while leaving /SmartPower/Dev/* untouched for field IoT power meters.
