@@ -193,20 +193,20 @@ export function DataCenterApiPage() {
         <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--sp-text-muted)]">
           <span className="inline-flex items-center gap-1.5">
             <PixelGearIcon className="h-3.5 w-3.5 text-[var(--sp-core)]" />
-            {tx('Integrasi Data Center · Analog Tag Schema', 'Data Center Integration · Analog Tag Schema')}
+            {tx('Gateway Telemetri · REST API v1', 'Telemetry Gateway · REST API v1')}
           </span>
           <span className="h-3 w-px bg-[var(--sp-border)]" aria-hidden="true" />
           <span className="tabular-num">
-            {keys.filter((k) => k.isActive).length + envKeysConfigured} {tx('API Key aktif', 'active API keys')}
+            {keys.filter((k) => k.isActive).length + envKeysConfigured} {tx('kunci aktif', 'active keys')}
           </span>
         </div>
         <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[var(--sp-text)] leading-tight">
-          {tx('API Data Center (Real-Time, Kumulatif & Histori)', 'Data Center API (Real-Time, Cumulative & History)')}
+          {tx('API Data Center', 'Data Center API')}
         </h1>
-        <p className="text-xs sm:text-sm text-[var(--sp-text-muted)] max-w-3xl">
+        <p className="text-xs sm:text-sm text-[var(--sp-text-muted)] max-w-2xl">
           {tx(
-            'Format standar Data Center (analog_id 9-digit, id_tag, name, satuan kW/MW & kWh/MWh, value_type, value, timestamp UTC, local_time WIB) mencakup daya real-time, energi kumulatif historis, dan arsip rentang tanggal.',
-            'Standard Data Center format (9-digit analog_id, id_tag, name, kW/MW & kWh/MWh units, value_type, value, UTC timestamp, WIB local_time) covering real-time power, cumulative historical energy, and date-range archives.'
+            'Akses baca terautentikasi untuk sinkronisasi telemetri pembangkitan dan arsip historis ke Data Center PLTGU Cilegon.',
+            'Authenticated read-only feed for synchronizing generation telemetry and historical archives with the PLTGU Cilegon Data Center.'
           )}
         </p>
       </div>
