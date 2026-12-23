@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS dc_api_keys (
     name            VARCHAR(120) NOT NULL,
     key_prefix      VARCHAR(24)  NOT NULL,
     key_hash        VARCHAR(64)  NOT NULL UNIQUE,
+    key_encrypted   TEXT,
     is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
     request_count   BIGINT       NOT NULL DEFAULT 0,
     last_used_at    TIMESTAMPTZ,

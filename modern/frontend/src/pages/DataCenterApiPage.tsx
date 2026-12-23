@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, Plus, Power, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Power, RefreshCw, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { PixelGearIcon } from '../components/PixelIcons';
 import { useLanguage } from '../i18n';
@@ -8,6 +8,7 @@ interface ApiKeyItem {
   id: number;
   name: string;
   keyPrefix: string;
+  apiKey: string | null;
   isActive: boolean;
   requestCount: number;
   lastUsedAt: string | null;
@@ -38,6 +39,7 @@ export function DataCenterApiPage() {
   const [envKeysConfigured, setEnvKeysConfigured] = useState(0);
   const [newName, setNewName] = useState('Data Center PLTGU Cilegon');
   const [createdKey, setCreatedKey] = useState<{ name: string; apiKey: string } | null>(null);
+  const [revealedIds, setRevealedIds] = useState<Record<number, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [previewTab, setPreviewTab] = useState<PreviewTab>('live');
@@ -119,8 +121,8 @@ export function DataCenterApiPage() {
       setCreatedKey({ name: res.name, apiKey: res.apiKey });
       setNotice(
         tx(
-          'API Key baru berhasil dibuat. Salin dan simpan sekarang karena tidak akan ditampilkan ulang.',
-          'New API Key generated. Copy and store it now because it will not be shown again.'
+          'API Key baru berhasil dibuat dan tersimpan terenkripsi. Anda dapat melihat atau menyalinnya kapan saja dari daftar di bawah.',
+          'New API Key generated and securely encrypted. You can reveal or copy it anytime from the issued list below.'
         )
       );
       await loadKeys();
@@ -163,11 +165,23 @@ export function DataCenterApiPage() {
 
   const copyText = async (id: string, text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setCopiedId(id);
       window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
     } catch {
-      // ignore clipboard errors on non-HTTPS LAN hosts
+      // ignore clipboard errors
     }
   };
 
@@ -182,7 +196,8 @@ export function DataCenterApiPage() {
 
   const powerTotalUrl = `${origin}/api/v1/dc/summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
   const energyTotalUrl = `${origin}/api/v1/dc/energy-summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
-  const sampleKey = createdKey?.apiKey ?? '<API_KEY_ANDA>';
+  const firstVisibleActiveKey = keys.find((k) => k.isActive && k.apiKey)?.apiKey ?? null;
+  const sampleKey = createdKey?.apiKey ?? firstVisibleActiveKey ?? '<API_KEY_ANDA>';
   const curlSnippet = `curl -s -H "x-api-key: ${sampleKey}" "${activeEndpointUrl}"`;
   const psSnippet = `Invoke-RestMethod -Uri "${activeEndpointUrl}" -Headers @{ "x-api-key" = "${sampleKey}" }`;
 
@@ -300,53 +315,98 @@ export function DataCenterApiPage() {
               </div>
             ) : (
               <div className="divide-y divide-[var(--sp-border)]">
-                {keys.map((k) => (
-                  <div key={k.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`h-[6px] w-[6px] rounded-[1px] shrink-0 ${
-                            k.isActive ? 'bg-emerald-500' : 'border border-[var(--sp-border-strong)]'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span className="text-xs font-semibold text-[var(--sp-text)] truncate">
-                          {k.name}
-                        </span>
-                      </div>
-                      <div className="mt-1 font-mono text-[11px] text-[var(--sp-text-muted)]">
-                        {k.keyPrefix}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[var(--sp-text-muted)] tabular-num">
-                        {k.requestCount.toLocaleString('en-US')} req
-                        {k.lastUsedAt
-                          ? ` · ${tx('Terakhir:', 'Last:')} ${new Date(k.lastUsedAt).toLocaleString('id-ID')}`
-                          : ` · ${tx('Belum dipakai', 'Unused')}`}
-                      </div>
-                    </div>
+                {keys.map((k) => {
+                  const isRevealed = Boolean(revealedIds[k.id]);
+                  const canReveal = Boolean(k.apiKey);
+                  return (
+                    <div key={k.id} className="px-5 py-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`h-[6px] w-[6px] rounded-[1px] shrink-0 ${
+                                k.isActive ? 'bg-emerald-500' : 'border border-[var(--sp-border-strong)]'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="text-xs font-semibold text-[var(--sp-text)] truncate">
+                              {k.name}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-[var(--sp-text-muted)] tabular-num">
+                            {k.requestCount.toLocaleString('en-US')} req
+                            {k.lastUsedAt
+                              ? ` · ${tx('Terakhir:', 'Last:')} ${new Date(k.lastUsedAt).toLocaleString('id-ID')}`
+                              : ` · ${tx('Belum dipakai', 'Unused')}`}
+                          </div>
+                        </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleToggle(k.id)}
-                        disabled={busy}
-                        title={k.isActive ? tx('Nonaktifkan', 'Disable') : tx('Aktifkan', 'Enable')}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-text-muted)] hover:text-[var(--sp-text)]"
-                      >
-                        <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(k.id, k.name)}
-                        disabled={busy}
-                        title={tx('Hapus permanen', 'Delete permanently')}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-err-text)] hover:bg-[var(--sp-err-bg)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {canReveal && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedIds((prev) => ({ ...prev, [k.id]: !prev[k.id] }))
+                                }
+                                title={isRevealed ? tx('Sembunyikan Key', 'Hide Key') : tx('Lihat Full Key', 'Reveal Full Key')}
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-text-muted)] hover:text-[var(--sp-text)]"
+                              >
+                                {isRevealed ? (
+                                  <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => k.apiKey && copyText(`key-${k.id}`, k.apiKey)}
+                                title={tx('Salin API Key', 'Copy API Key')}
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-text-muted)] hover:text-[var(--sp-core)]"
+                              >
+                                {copiedId === `key-${k.id}` ? (
+                                  <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleToggle(k.id)}
+                            disabled={busy}
+                            title={k.isActive ? tx('Nonaktifkan', 'Disable') : tx('Aktifkan', 'Enable')}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-text-muted)] hover:text-[var(--sp-text)]"
+                          >
+                            <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(k.id, k.name)}
+                            disabled={busy}
+                            title={tx('Hapus permanen', 'Delete permanently')}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface)] text-[var(--sp-err-text)] hover:bg-[var(--sp-err-bg)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--sp-text)] overflow-x-auto select-all">
+                        {isRevealed && k.apiKey ? k.apiKey : k.keyPrefix}
+                      </div>
+                      {!canReveal && (
+                        <div className="text-[10px] text-[var(--sp-text-muted)]">
+                          {tx(
+                            'Key lama (hanya tersimpan hash). Buat key baru jika ingin bisa dilihat ulang.',
+                            'Legacy key (hash only). Generate a new key to enable reveal.'
+                          )}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

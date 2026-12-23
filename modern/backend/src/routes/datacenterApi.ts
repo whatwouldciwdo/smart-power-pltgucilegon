@@ -33,6 +33,34 @@ function sha256Hex(raw: string): string {
   return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
 }
 
+function getEncryptionKey(): Buffer {
+  return crypto.createHash('sha256').update(`dc_key_enc:${config.sessionSecret}`, 'utf8').digest();
+}
+
+function encryptApiKey(plain: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
+  const enc = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('base64url')}.${tag.toString('base64url')}.${enc.toString('base64url')}`;
+}
+
+function decryptApiKey(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const parts = stored.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const iv = Buffer.from(parts[0], 'base64url');
+    const tag = Buffer.from(parts[1], 'base64url');
+    const data = Buffer.from(parts[2], 'base64url');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
 function timingSafeEqualsStr(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
@@ -84,12 +112,14 @@ export async function ensureDcApiKeysTable(): Promise<void> {
       name            VARCHAR(120) NOT NULL,
       key_prefix      VARCHAR(24)  NOT NULL,
       key_hash        VARCHAR(64)  NOT NULL UNIQUE,
+      key_encrypted   TEXT,
       is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
       request_count   BIGINT       NOT NULL DEFAULT 0,
       last_used_at    TIMESTAMPTZ,
       created_by      VARCHAR(64)  NOT NULL DEFAULT 'admin',
       created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE dc_api_keys ADD COLUMN IF NOT EXISTS key_encrypted TEXT;
   `);
 }
 
@@ -1103,13 +1133,14 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
       id: number;
       name: string;
       key_prefix: string;
+      key_encrypted: string | null;
       is_active: boolean;
       request_count: string;
       last_used_at: string | null;
       created_by: string;
       created_at: string;
     }>(
-      `SELECT id, name, key_prefix, is_active, request_count::text, last_used_at, created_by, created_at
+      `SELECT id, name, key_prefix, key_encrypted, is_active, request_count::text, last_used_at, created_by, created_at
        FROM dc_api_keys
        ORDER BY created_at DESC`
     );
@@ -1120,6 +1151,7 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
         id: r.id,
         name: r.name,
         keyPrefix: r.key_prefix,
+        apiKey: decryptApiKey(r.key_encrypted),
         isActive: r.is_active,
         requestCount: Number(r.request_count),
         lastUsedAt: r.last_used_at,
@@ -1141,12 +1173,13 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
     const rawKey = `sp_dc_${crypto.randomBytes(24).toString('hex')}`;
     const keyPrefix = `${rawKey.slice(0, 12)}...${rawKey.slice(-4)}`;
     const keyHash = sha256Hex(rawKey);
+    const keyEncrypted = encryptApiKey(rawKey);
 
     const res = await pool.query<{ id: number; created_at: string }>(
-      `INSERT INTO dc_api_keys (name, key_prefix, key_hash, created_by)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO dc_api_keys (name, key_prefix, key_hash, key_encrypted, created_by)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id, created_at`,
-      [name, keyPrefix, keyHash, admin.username]
+      [name, keyPrefix, keyHash, keyEncrypted, admin.username]
     );
 
     return {
