@@ -16,7 +16,7 @@ interface ApiKeyItem {
   createdAt: string;
 }
 
-type OnlyMode = 'all' | 'inverters' | 'summary' | 'isolar' | 'fusion' | 'meters' | 'energy';
+type OnlyMode = 'core' | 'all' | 'inverters' | 'summary' | 'isolar' | 'fusion' | 'meters' | 'energy';
 type UnitMode = 'kW' | 'MW';
 type PreviewTab = 'live' | 'history';
 
@@ -44,7 +44,7 @@ export function DataCenterApiPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [previewTab, setPreviewTab] = useState<PreviewTab>('live');
-  const [onlyMode, setOnlyMode] = useState<OnlyMode>('all');
+  const [onlyMode, setOnlyMode] = useState<OnlyMode>('core');
   const [unitMode, setUnitMode] = useState<UnitMode>('kW');
 
   const today = new Date().toISOString().slice(0, 10);
@@ -221,7 +221,7 @@ export function DataCenterApiPage() {
   };
 
   const queryParams = new URLSearchParams();
-  if (onlyMode !== 'all') queryParams.set('only', onlyMode);
+  if (onlyMode !== 'core') queryParams.set('only', onlyMode);
   if (unitMode !== 'kW') queryParams.set('unit', unitMode);
   const qs = queryParams.toString();
 
@@ -654,7 +654,8 @@ export function DataCenterApiPage() {
             <div className="inline-flex flex-wrap rounded-full bg-[var(--sp-surface-2)] p-1 self-start">
               {(
                 [
-                  { id: 'all', label: tx('Semua', 'All') },
+                  { id: 'core', label: tx('Total + 7 Meter + 4 Inverter', 'Total + 7 Meters + 4 Inverters') },
+                  { id: 'all', label: tx('Semua Parameter', 'All Params') },
                   { id: 'inverters', label: tx('Semua Inverter', 'All Inverters') },
                   { id: 'summary', label: tx('Total Saja', 'Totals') },
                   { id: 'isolar', label: 'iSolarCloud' },

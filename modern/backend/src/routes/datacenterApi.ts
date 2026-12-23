@@ -1083,6 +1083,46 @@ function stripCategory(list: InternalAnalogEntry[]): DcAnalogRecord[] {
   return list.map(({ category: _c, isExtended: _e, isInverter: _i, isEnergy: _en, ...rest }) => rest);
 }
 
+function toSummaryWithBreakdown(
+  all: InternalAnalogEntry[],
+  children: InternalAnalogEntry[]
+): Record<string, string | number | DcKeyedTagValue> {
+  const total = all.find((r) => r.analog_id === 910000001) ?? all[0];
+  const nowTs = formatTimestamps();
+  const out: Record<string, string | number | DcKeyedTagValue> = {
+    analog_id: total.analog_id,
+    id_tag: total.id_tag,
+    name: total.name,
+    satuan: total.satuan,
+    value_type: total.value_type,
+    value: total.value,
+    timestamp: nowTs.timestamp,
+    local_time: nowTs.local_time,
+  };
+  for (const item of children) {
+    if (item.analog_id === total.analog_id) continue;
+    out[item.id_tag] = {
+      analog_id: item.analog_id,
+      id_tag: item.id_tag,
+      name: item.name,
+      satuan: item.satuan,
+      value_type: item.value_type,
+      value: item.value,
+    };
+  }
+  return out;
+}
+
+function getCoreSummaryUnits(all: InternalAnalogEntry[]): InternalAnalogEntry[] {
+  // Exact 7 local meters (PLTS 5 gedung + Grid U1/U2) + 4 Sungrow iSolarCloud inverters (power only)
+  return all.filter(
+    (r) =>
+      !r.isExtended &&
+      !r.isEnergy &&
+      (r.category === 'plts_lokal' || r.category === 'grid' || r.category === 'isolarcloud')
+  );
+}
+
 function toKeyedObjectResponse(entries: InternalAnalogEntry[]): DcSummaryObjectResponse {
   const nowTs = formatTimestamps();
   const out: DcSummaryObjectResponse = {
@@ -1576,9 +1616,10 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
     return result;
   });
 
-  // Primary Data Center Feed: 1 Top-Level Object with 1 shared timestamp + local_time,
-  // and every tag / inverter parameter keyed by id_tag (zero arrays).
-  // Supports ?only=all|inverters|totals|isolar|fusion|meters|solar|grid|energy & ?unit=kW|MW
+  // Primary Data Center Feed:
+  // Root object has exact 8 fields of the Total (analog_id, id_tag, name, satuan, value_type, value, timestamp, local_time)
+  // followed by keyed objects for the 7 local meters + 4 Sungrow iSolarCloud inverters.
+  // Supports ?only=core(default)|all|inverters|totals|isolar|fusion|meters|solar|grid|energy & ?unit=kW|MW
   app.get<{
     Querystring: {
       only?: string;
@@ -1592,11 +1633,17 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
 
     const mega = parseMegaUnit(request.query.unit);
     const all = await buildDcAnalogRecords(mega, true);
+    const mode = (request.query.only ?? '').trim().toLowerCase();
+
+    if (!request.query.id_tag && !request.query.analog_id && (!mode || mode === 'core' || mode === 'default')) {
+      return toSummaryWithBreakdown(all, getCoreSummaryUnits(all));
+    }
+
     const { list } = filterInternalEntries(all, request.query);
     if ((request.query.id_tag || request.query.analog_id) && list.length === 0) {
       return reply.code(404).send({ error: 'Tag / analog_id tidak ditemukan' });
     }
-    return toKeyedObjectResponse(list);
+    return toSummaryWithBreakdown(all, list);
   });
 
   // Single-record shortcut: Total Cumulative Historical Energy PLTS Gabungan (910000011)
@@ -1779,8 +1826,12 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
         const result = applyQueryFilters(all, request.query);
         return result ?? [];
       }
+      const mode = (request.query.only ?? '').trim().toLowerCase();
+      if (!request.query.id_tag && (!mode || mode === 'core' || mode === 'default')) {
+        return toSummaryWithBreakdown(all, getCoreSummaryUnits(all));
+      }
       const { list } = filterInternalEntries(all, request.query);
-      return toKeyedObjectResponse(list);
+      return toSummaryWithBreakdown(all, list);
     }
   );
 
