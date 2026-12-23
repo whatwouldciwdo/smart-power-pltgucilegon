@@ -19,3 +19,11 @@ CREATE TABLE IF NOT EXISTS dc_api_keys (
 );
 
 CREATE INDEX IF NOT EXISTS idx_dc_api_keys_active ON dc_api_keys (is_active);
+
+CREATE TABLE IF NOT EXISTS dc_api_settings (
+    id              SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    require_api_key BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO dc_api_settings (id, require_api_key) VALUES (1, FALSE) ON CONFLICT (id) DO NOTHING;

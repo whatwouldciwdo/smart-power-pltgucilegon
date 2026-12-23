@@ -105,6 +105,8 @@ function getNormalizedLocalPowerKw(meterCode: MeterCode, snap: MeterSnapshot | u
   return snap.pwr ?? 0;
 }
 
+let cachedRequireApiKey = false;
+
 export async function ensureDcApiKeysTable(): Promise<void> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS dc_api_keys (
@@ -120,7 +122,19 @@ export async function ensureDcApiKeysTable(): Promise<void> {
       created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
     );
     ALTER TABLE dc_api_keys ADD COLUMN IF NOT EXISTS key_encrypted TEXT;
+
+    CREATE TABLE IF NOT EXISTS dc_api_settings (
+      id              SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      require_api_key BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    INSERT INTO dc_api_settings (id, require_api_key) VALUES (1, FALSE) ON CONFLICT (id) DO NOTHING;
   `);
+
+  const settingRes = await pool.query<{ require_api_key: boolean }>(
+    `SELECT require_api_key FROM dc_api_settings WHERE id = 1`
+  );
+  cachedRequireApiKey = Boolean(settingRes.rows[0]?.require_api_key ?? false);
 }
 
 function extractApiKey(request: FastifyRequest): string {
@@ -140,6 +154,21 @@ async function verifyDcApiKey(
   reply: FastifyReply
 ): Promise<boolean> {
   const provided = extractApiKey(request);
+
+  // If API Key enforcement is switched OFF, allow open LAN access (still log key usage if one was sent)
+  if (!cachedRequireApiKey) {
+    if (provided) {
+      const hash = sha256Hex(provided);
+      pool
+        .query(
+          `UPDATE dc_api_keys SET last_used_at = NOW(), request_count = request_count + 1 WHERE key_hash = $1 AND is_active = TRUE`,
+          [hash]
+        )
+        .catch(() => {});
+    }
+    return true;
+  }
+
   if (!provided) {
     reply.code(401).send({
       error: 'Unauthorized',
@@ -1146,6 +1175,7 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
     );
 
     return {
+      requireApiKey: cachedRequireApiKey,
       envKeysConfigured: config.dcApiKeys.length,
       keys: res.rows.map((r) => ({
         id: r.id,
@@ -1160,6 +1190,22 @@ export async function datacenterApiRoutes(app: FastifyInstance): Promise<void> {
       })),
     };
   });
+
+  app.put<{ Body: { requireApiKey?: boolean } }>(
+    '/api/dc-admin/settings',
+    async (request, reply) => {
+      const admin = await requireAdmin(request, reply);
+      if (!admin) return;
+
+      const nextVal = Boolean(request.body?.requireApiKey);
+      await pool.query(
+        `UPDATE dc_api_settings SET require_api_key = $1, updated_at = NOW() WHERE id = 1`,
+        [nextVal]
+      );
+      cachedRequireApiKey = nextVal;
+      return { ok: true, requireApiKey: cachedRequireApiKey };
+    }
+  );
 
   app.post<{ Body: { name?: string } }>('/api/dc-admin/keys', async (request, reply) => {
     const admin = await requireAdmin(request, reply);

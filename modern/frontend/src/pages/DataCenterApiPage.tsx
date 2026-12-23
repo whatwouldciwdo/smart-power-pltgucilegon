@@ -36,6 +36,7 @@ const HISTORY_TAG_OPTIONS = [
 export function DataCenterApiPage() {
   const { tx } = useLanguage();
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
+  const [requireApiKey, setRequireApiKey] = useState(false);
   const [envKeysConfigured, setEnvKeysConfigured] = useState(0);
   const [newName, setNewName] = useState('Data Center PLTGU Cilegon');
   const [createdKey, setCreatedKey] = useState<{ name: string; apiKey: string } | null>(null);
@@ -62,9 +63,43 @@ export function DataCenterApiPage() {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://10.8.140.120';
 
   const loadKeys = async () => {
-    const res = await apiFetch<{ envKeysConfigured: number; keys: ApiKeyItem[] }>('/api/dc-admin/keys');
+    const res = await apiFetch<{
+      requireApiKey: boolean;
+      envKeysConfigured: number;
+      keys: ApiKeyItem[];
+    }>('/api/dc-admin/keys');
+    setRequireApiKey(Boolean(res.requireApiKey));
     setEnvKeysConfigured(res.envKeysConfigured);
     setKeys(res.keys);
+  };
+
+  const handleToggleRequireKey = async () => {
+    const next = !requireApiKey;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await apiFetch<{ requireApiKey: boolean }>('/api/dc-admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ requireApiKey: next }),
+      });
+      setRequireApiKey(res.requireApiKey);
+      setNotice(
+        res.requireApiKey
+          ? tx(
+              'Autentikasi API Key diaktifkan. Request tanpa header x-api-key akan ditolak (401).',
+              'API Key authentication enabled. Requests without x-api-key will be rejected (401).'
+            )
+          : tx(
+              'Autentikasi API Key dimatikan. Endpoint /api/v1/dc/* dapat langsung diakses dari LAN tanpa x-api-key.',
+              'API Key authentication disabled. /api/v1/dc/* endpoints can be accessed directly on the LAN without x-api-key.'
+            )
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah pengaturan API Key');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const loadLivePreview = async (o = onlyMode, u = unitMode) => {
@@ -198,32 +233,76 @@ export function DataCenterApiPage() {
   const energyTotalUrl = `${origin}/api/v1/dc/energy-summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
   const firstVisibleActiveKey = keys.find((k) => k.isActive && k.apiKey)?.apiKey ?? null;
   const sampleKey = createdKey?.apiKey ?? firstVisibleActiveKey ?? '<API_KEY_ANDA>';
-  const curlSnippet = `curl -s -H "x-api-key: ${sampleKey}" "${activeEndpointUrl}"`;
-  const psSnippet = `Invoke-RestMethod -Uri "${activeEndpointUrl}" -Headers @{ "x-api-key" = "${sampleKey}" }`;
+  const curlSnippet = requireApiKey
+    ? `curl -s -H "x-api-key: ${sampleKey}" "${activeEndpointUrl}"`
+    : `curl -s "${activeEndpointUrl}"`;
+  const psSnippet = requireApiKey
+    ? `Invoke-RestMethod -Uri "${activeEndpointUrl}" -Headers @{ "x-api-key" = "${sampleKey}" }`
+    : `Invoke-RestMethod -Uri "${activeEndpointUrl}"`;
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="sp-liquid-glass rounded-[24px] p-5 sm:p-6 space-y-2">
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--sp-text-muted)]">
-          <span className="inline-flex items-center gap-1.5">
-            <PixelGearIcon className="h-3.5 w-3.5 text-[var(--sp-core)]" />
-            {tx('Gateway Telemetri · REST API v1', 'Telemetry Gateway · REST API v1')}
-          </span>
-          <span className="h-3 w-px bg-[var(--sp-border)]" aria-hidden="true" />
-          <span className="tabular-num">
-            {keys.filter((k) => k.isActive).length + envKeysConfigured} {tx('kunci aktif', 'active keys')}
-          </span>
+      <div className="sp-liquid-glass rounded-[24px] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--sp-text-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <PixelGearIcon className="h-3.5 w-3.5 text-[var(--sp-core)]" />
+              {tx('Gateway Telemetri · REST API v1', 'Telemetry Gateway · REST API v1')}
+            </span>
+            <span className="h-3 w-px bg-[var(--sp-border)]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 normal-case tracking-normal font-medium">
+              <span
+                className={`h-[6px] w-[6px] rounded-[1px] ${
+                  requireApiKey ? 'bg-[#3B38F2]' : 'bg-emerald-500'
+                }`}
+                aria-hidden="true"
+              />
+              {requireApiKey
+                ? tx('Mode: Wajib API Key', 'Mode: API Key Required')
+                : tx('Mode: Akses Terbuka LAN (Tanpa API Key)', 'Mode: Open LAN Access (No API Key)')}
+            </span>
+          </div>
+          <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[var(--sp-text)] leading-tight">
+            {tx('API Data Center', 'Data Center API')}
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--sp-text-muted)] max-w-2xl">
+            {tx(
+              'Akses baca untuk sinkronisasi telemetri pembangkitan dan arsip historis ke Data Center PLTGU Cilegon.',
+              'Read-only feed for synchronizing generation telemetry and historical archives with the PLTGU Cilegon Data Center.'
+            )}
+          </p>
         </div>
-        <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[var(--sp-text)] leading-tight">
-          {tx('API Data Center', 'Data Center API')}
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--sp-text-muted)] max-w-2xl">
-          {tx(
-            'Akses baca terautentikasi untuk sinkronisasi telemetri pembangkitan dan arsip historis ke Data Center PLTGU Cilegon.',
-            'Authenticated read-only feed for synchronizing generation telemetry and historical archives with the PLTGU Cilegon Data Center.'
-          )}
-        </p>
+
+        {/* Wajib API Key ON/OFF Switch */}
+        <div className="sp-liquid-glass-subtle rounded-2xl px-4 py-3 flex items-center justify-between gap-4 shrink-0 self-start lg:self-center">
+          <div>
+            <div className="text-xs font-semibold text-[var(--sp-text)]">
+              {tx('Wajib API Key', 'Require API Key')}
+            </div>
+            <div className="text-[11px] text-[var(--sp-text-muted)]">
+              {requireApiKey
+                ? tx('Aktif (header x-api-key wajib)', 'On (x-api-key header required)')
+                : tx('Nonaktif (akses langsung tanpa key)', 'Off (direct access without key)')}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={requireApiKey}
+            disabled={busy}
+            onClick={handleToggleRequireKey}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+              requireApiKey ? 'bg-[var(--sp-core)]' : 'bg-[var(--sp-border-strong)]/60'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                requireApiKey ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
       </div>
 
       {notice && (
