@@ -15,8 +15,22 @@ interface ApiKeyItem {
   createdAt: string;
 }
 
-type OnlyMode = 'all' | 'summary' | 'solar' | 'grid' | 'isolar' | 'fusion';
+type OnlyMode = 'all' | 'summary' | 'energy' | 'solar' | 'grid' | 'isolar' | 'fusion';
 type UnitMode = 'kW' | 'MW';
+type PreviewTab = 'live' | 'history';
+
+const HISTORY_TAG_OPTIONS = [
+  { id: '910000001', label: '910000001 · Total PLTS Gabungan (Daya)' },
+  { id: '910000011', label: '910000011 · Total Energi Kumulatif PLTS' },
+  { id: '910000003', label: '910000003 · Total iSolarCloud (Daya)' },
+  { id: '910000014', label: '910000014 · Total Energi Kumulatif iSolarCloud' },
+  { id: '910000004', label: '910000004 · Total Huawei FusionSolar (Daya)' },
+  { id: '910000016', label: '910000016 · Total Energi Kumulatif FusionSolar' },
+  { id: '910001006', label: '910001006 · Meter Grid U1 (Daya)' },
+  { id: '910001007', label: '910001007 · Meter Grid U2 (Daya)' },
+  { id: '910001001', label: '910001001 · Meter PLTS ADMIN (Daya)' },
+  { id: '910002003', label: '910002003 · iSolarCloud SG50CX|H2 (Daya)' },
+];
 
 export function DataCenterApiPage() {
   const { tx } = useLanguage();
@@ -26,8 +40,16 @@ export function DataCenterApiPage() {
   const [createdKey, setCreatedKey] = useState<{ name: string; apiKey: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('live');
   const [onlyMode, setOnlyMode] = useState<OnlyMode>('all');
   const [unitMode, setUnitMode] = useState<UnitMode>('kW');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const [histAnalogId, setHistAnalogId] = useState('910000001');
+  const [histStart, setHistStart] = useState(today);
+  const [histEnd, setHistEnd] = useState(today);
+  const [histInterval, setHistInterval] = useState<'hour' | 'raw'>('hour');
+
   const [previewJson, setPreviewJson] = useState<string>('');
   const [loadingPreview, setLoadingPreview] = useState(false);
 
@@ -43,7 +65,7 @@ export function DataCenterApiPage() {
     setKeys(res.keys);
   };
 
-  const loadPreview = async (o = onlyMode, u = unitMode) => {
+  const loadLivePreview = async (o = onlyMode, u = unitMode) => {
     setLoadingPreview(true);
     try {
       const data = await apiFetch<unknown>(
@@ -57,9 +79,29 @@ export function DataCenterApiPage() {
     }
   };
 
+  const loadHistoryPreview = async (
+    aid = histAnalogId,
+    s = histStart,
+    e = histEnd,
+    u = unitMode,
+    iv = histInterval
+  ) => {
+    setLoadingPreview(true);
+    try {
+      const data = await apiFetch<unknown>(
+        `/api/dc-admin/history-preview?analog_id=${encodeURIComponent(aid)}&start=${s}&end=${e}&unit=${u}&interval=${iv}`
+      );
+      setPreviewJson(JSON.stringify(data, null, 2));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat preview histori');
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
   useEffect(() => {
     loadKeys().catch((e) => setError(e instanceof Error ? e.message : 'Gagal memuat API Keys'));
-    loadPreview();
+    loadLivePreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -133,11 +175,16 @@ export function DataCenterApiPage() {
   if (onlyMode !== 'all') queryParams.set('only', onlyMode);
   if (unitMode !== 'kW') queryParams.set('unit', unitMode);
   const qs = queryParams.toString();
-  const endpointUrl = `${origin}/api/v1/dc/production${qs ? `?${qs}` : ''}`;
-  const singleTagUrl = `${origin}/api/v1/dc/summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
+
+  const liveEndpointUrl = `${origin}/api/v1/dc/production${qs ? `?${qs}` : ''}`;
+  const historyEndpointUrl = `${origin}/api/v1/dc/history?analog_id=${histAnalogId}&start=${histStart}&end=${histEnd}&interval=${histInterval}${unitMode === 'MW' ? '&unit=MW' : ''}`;
+  const activeEndpointUrl = previewTab === 'live' ? liveEndpointUrl : historyEndpointUrl;
+
+  const powerTotalUrl = `${origin}/api/v1/dc/summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
+  const energyTotalUrl = `${origin}/api/v1/dc/energy-summary${unitMode === 'MW' ? '?unit=MW' : ''}`;
   const sampleKey = createdKey?.apiKey ?? '<API_KEY_ANDA>';
-  const curlSnippet = `curl -s -H "x-api-key: ${sampleKey}" "${endpointUrl}"`;
-  const psSnippet = `Invoke-RestMethod -Uri "${endpointUrl}" -Headers @{ "x-api-key" = "${sampleKey}" }`;
+  const curlSnippet = `curl -s -H "x-api-key: ${sampleKey}" "${activeEndpointUrl}"`;
+  const psSnippet = `Invoke-RestMethod -Uri "${activeEndpointUrl}" -Headers @{ "x-api-key" = "${sampleKey}" }`;
 
   return (
     <div className="space-y-6">
@@ -154,12 +201,12 @@ export function DataCenterApiPage() {
           </span>
         </div>
         <h1 className="text-[26px] sm:text-[32px] font-normal tracking-tight text-[var(--sp-text)] leading-tight">
-          {tx('API Data Center (Produksi Real-Time)', 'Data Center API (Real-Time Production)')}
+          {tx('API Data Center (Real-Time, Kumulatif & Histori)', 'Data Center API (Real-Time, Cumulative & History)')}
         </h1>
         <p className="text-xs sm:text-sm text-[var(--sp-text-muted)] max-w-3xl">
           {tx(
-            'Format standar Data Center (analog_id 9-digit, id_tag, name, satuan kW/MW, value_type, value, timestamp UTC, local_time WIB) untuk seluruh 7 meter lokal, 4 inverter iSolarCloud, dan Huawei FusionSolar.',
-            'Standard Data Center format (9-digit analog_id, id_tag, name, kW/MW unit, value_type, value, UTC timestamp, WIB local_time) across all 7 local meters, 4 iSolarCloud inverters, and Huawei FusionSolar.'
+            'Format standar Data Center (analog_id 9-digit, id_tag, name, satuan kW/MW & kWh/MWh, value_type, value, timestamp UTC, local_time WIB) mencakup daya real-time, energi kumulatif historis, dan arsip rentang tanggal.',
+            'Standard Data Center format (9-digit analog_id, id_tag, name, kW/MW & kWh/MWh units, value_type, value, UTC timestamp, WIB local_time) covering real-time power, cumulative historical energy, and date-range archives.'
           )}
         </p>
       </div>
@@ -197,18 +244,12 @@ export function DataCenterApiPage() {
           <code className="block w-full overflow-x-auto rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-4 py-3 font-mono text-xs text-[var(--sp-core)] select-all">
             {createdKey.apiKey}
           </code>
-          <p className="text-[11px] text-[var(--sp-text-muted)]">
-            {tx(
-              'Simpan kunci ini sekarang untuk diberikan ke tim Data Center. Setelah halaman di-refresh, server hanya menyimpan hash SHA-256 demi keamanan.',
-              'Save this key now to share with the Data Center team. After refresh, only its SHA-256 hash is kept on the server.'
-            )}
-          </p>
         </div>
       )}
 
-      {/* 2-Column Workspace: API Key Manager + Live JSON Preview */}
+      {/* 2-Column Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Left: Generate & Manage API Keys */}
+        {/* Left: API Key Manager + Integration Snippets */}
         <section className="xl:col-span-5 space-y-5">
           <form onSubmit={handleCreateKey} className="sp-liquid-glass rounded-[24px] p-5 space-y-4">
             <h2 className="text-sm font-semibold text-[var(--sp-text)]">
@@ -310,47 +351,47 @@ export function DataCenterApiPage() {
             )}
           </div>
 
-          {/* Ready-to-share Request Examples */}
+          {/* Request Snippets */}
           <div className="sp-liquid-glass rounded-[24px] p-5 space-y-3">
             <h2 className="text-sm font-semibold text-[var(--sp-text)]">
-              {tx('2. Contoh Cara Tarik dari Data Center', '2. Data Center Integration Examples')}
+              {tx('2. Endpoint Siap Pakai untuk Data Center', '2. Ready-to-Use Data Center Endpoints')}
             </h2>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[var(--sp-text-muted)]">
-                <span>Endpoint Semua Tag (Array JSON)</span>
+                <span>1 Object Total Daya Real-Time (kW/MW)</span>
                 <button
                   type="button"
-                  onClick={() => copyText('url', endpointUrl)}
+                  onClick={() => copyText('pwr-sum', powerTotalUrl)}
                   className="font-semibold text-[var(--sp-core)] hover:underline"
                 >
-                  {copiedId === 'url' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
+                  {copiedId === 'pwr-sum' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
                 </button>
               </div>
               <code className="block overflow-x-auto rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--sp-text)]">
-                {endpointUrl}
+                {powerTotalUrl}
               </code>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[var(--sp-text-muted)]">
-                <span>Endpoint 1 Object Total PLTS</span>
+                <span>1 Object Total Energi Kumulatif Historis (kWh/MWh)</span>
                 <button
                   type="button"
-                  onClick={() => copyText('single', singleTagUrl)}
+                  onClick={() => copyText('eng-sum', energyTotalUrl)}
                   className="font-semibold text-[var(--sp-core)] hover:underline"
                 >
-                  {copiedId === 'single' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
+                  {copiedId === 'eng-sum' ? tx('Tersalin', 'Copied') : tx('Salin', 'Copy')}
                 </button>
               </div>
               <code className="block overflow-x-auto rounded-xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] px-3 py-2 font-mono text-[11px] text-[var(--sp-text)]">
-                {singleTagUrl}
+                {energyTotalUrl}
               </code>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-[var(--sp-text-muted)]">
-                <span>cURL (Linux / Cron / Python / Grafana)</span>
+                <span>cURL ({previewTab === 'live' ? 'Live / Kumulatif' : 'Histori Tanggal'})</span>
                 <button
                   type="button"
                   onClick={() => copyText('curl', curlSnippet)}
@@ -379,45 +420,88 @@ export function DataCenterApiPage() {
                 {psSnippet}
               </code>
             </div>
-
-            <p className="text-[11px] text-[var(--sp-text-muted)]">
-              {tx(
-                'Bisa juga ambil 1 tag spesifik lewat ?id_tag=SP_PLTS_TOTAL_KW atau ?analog_id=910000001.',
-                'You can also fetch a single tag using ?id_tag=SP_PLTS_TOTAL_KW or ?analog_id=910000001.'
-              )}
-            </p>
           </div>
         </section>
 
-        {/* Right: Live JSON Response Preview */}
+        {/* Right: Live & Historical JSON Preview */}
         <section className="xl:col-span-7 sp-liquid-glass rounded-[24px] p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--sp-text)]">
-                {tx('Preview Respons JSON Real-Time', 'Live JSON Response Preview')}
-              </h2>
-              <p className="text-xs text-[var(--sp-text-muted)]">
-                {tx('Format pasti yang diterima Data Center (analog_id 9 digit).', 'Exact payload returned to the Data Center (9-digit analog_id).')}
-              </p>
+            <div className="inline-flex rounded-full bg-[var(--sp-surface-2)] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewTab('live');
+                  loadLivePreview(onlyMode, unitMode);
+                }}
+                className={`min-h-[34px] rounded-full px-4 text-xs font-semibold ${
+                  previewTab === 'live'
+                    ? 'bg-[var(--sp-surface)] text-[var(--sp-text)] shadow-xs'
+                    : 'text-[var(--sp-text-muted)]'
+                }`}
+              >
+                {tx('Live & Energi Kumulatif', 'Live & Cumulative Energy')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewTab('history');
+                  loadHistoryPreview(histAnalogId, histStart, histEnd, unitMode, histInterval);
+                }}
+                className={`min-h-[34px] rounded-full px-4 text-xs font-semibold ${
+                  previewTab === 'history'
+                    ? 'bg-[var(--sp-surface)] text-[var(--sp-text)] shadow-xs'
+                    : 'text-[var(--sp-text-muted)]'
+                }`}
+              >
+                {tx('Histori Rentang Tanggal', 'Date-Range History')}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => loadPreview()}
-              disabled={loadingPreview}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--sp-border-strong)] bg-[var(--sp-surface)] px-3.5 text-xs font-semibold text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingPreview ? 'animate-spin' : ''}`} aria-hidden="true" />
-              Refresh
-            </button>
+
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-full bg-[var(--sp-surface-2)] p-1">
+                {(['kW', 'MW'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => {
+                      setUnitMode(u);
+                      if (previewTab === 'live') loadLivePreview(onlyMode, u);
+                      else loadHistoryPreview(histAnalogId, histStart, histEnd, u, histInterval);
+                    }}
+                    className={`min-h-[30px] rounded-full px-3 text-[11px] font-semibold ${
+                      unitMode === u
+                        ? 'bg-[var(--sp-surface)] text-[var(--sp-text)] shadow-xs'
+                        : 'text-[var(--sp-text-muted)]'
+                    }`}
+                  >
+                    {u === 'kW' ? 'kW / kWh' : 'MW / MWh'}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  previewTab === 'live'
+                    ? loadLivePreview()
+                    : loadHistoryPreview()
+                }
+                disabled={loadingPreview}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--sp-border-strong)] bg-[var(--sp-surface)] px-3.5 text-xs font-semibold text-[var(--sp-text)] hover:bg-[var(--sp-surface-2)]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loadingPreview ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+              </button>
+            </div>
           </div>
 
-          {/* Filter & Unit Switchers */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap rounded-full bg-[var(--sp-surface-2)] p-1">
+          {previewTab === 'live' ? (
+            <div className="inline-flex flex-wrap rounded-full bg-[var(--sp-surface-2)] p-1 self-start">
               {(
                 [
                   { id: 'all', label: tx('Semua', 'All') },
                   { id: 'summary', label: tx('Total Saja', 'Totals') },
+                  { id: 'energy', label: tx('Energi Kumulatif', 'Energy') },
                   { id: 'solar', label: tx('PLTS Saja', 'Solar') },
                   { id: 'grid', label: 'Grid' },
                   { id: 'isolar', label: 'iSolarCloud' },
@@ -429,7 +513,7 @@ export function DataCenterApiPage() {
                   type="button"
                   onClick={() => {
                     setOnlyMode(m.id);
-                    loadPreview(m.id, unitMode);
+                    loadLivePreview(m.id, unitMode);
                   }}
                   className={`min-h-[30px] rounded-full px-3 text-[11px] font-semibold ${
                     onlyMode === m.id
@@ -441,27 +525,79 @@ export function DataCenterApiPage() {
                 </button>
               ))}
             </div>
-
-            <div className="inline-flex rounded-full bg-[var(--sp-surface-2)] p-1">
-              {(['kW', 'MW'] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => {
-                    setUnitMode(u);
-                    loadPreview(onlyMode, u);
+          ) : (
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div className="flex-1 min-w-[220px]">
+                <label htmlFor="dc-hist-tag" className="mb-1 block text-[11px] font-semibold text-[var(--sp-text-muted)]">
+                  analog_id / Tag
+                </label>
+                <select
+                  id="dc-hist-tag"
+                  value={histAnalogId}
+                  onChange={(e) => {
+                    setHistAnalogId(e.target.value);
+                    loadHistoryPreview(e.target.value, histStart, histEnd, unitMode, histInterval);
                   }}
-                  className={`min-h-[30px] rounded-full px-3 text-[11px] font-semibold ${
-                    unitMode === u
-                      ? 'bg-[var(--sp-surface)] text-[var(--sp-text)] shadow-xs'
-                      : 'text-[var(--sp-text-muted)]'
-                  }`}
+                  className="w-full min-h-[38px] rounded-xl border border-[var(--sp-border-strong)] bg-[var(--sp-surface)] px-3 text-xs text-[var(--sp-text)]"
                 >
-                  {u}
-                </button>
-              ))}
+                  {HISTORY_TAG_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="dc-hist-start" className="mb-1 block text-[11px] font-semibold text-[var(--sp-text-muted)]">
+                  {tx('Dari', 'From')}
+                </label>
+                <input
+                  id="dc-hist-start"
+                  type="date"
+                  value={histStart}
+                  onChange={(e) => setHistStart(e.target.value)}
+                  className="min-h-[38px] rounded-xl border border-[var(--sp-border-strong)] bg-[var(--sp-surface)] px-2.5 text-xs text-[var(--sp-text)]"
+                />
+              </div>
+              <div>
+                <label htmlFor="dc-hist-end" className="mb-1 block text-[11px] font-semibold text-[var(--sp-text-muted)]">
+                  {tx('Sampai', 'To')}
+                </label>
+                <input
+                  id="dc-hist-end"
+                  type="date"
+                  value={histEnd}
+                  onChange={(e) => setHistEnd(e.target.value)}
+                  className="min-h-[38px] rounded-xl border border-[var(--sp-border-strong)] bg-[var(--sp-surface)] px-2.5 text-xs text-[var(--sp-text)]"
+                />
+              </div>
+              <div>
+                <label htmlFor="dc-hist-iv" className="mb-1 block text-[11px] font-semibold text-[var(--sp-text-muted)]">
+                  Interval
+                </label>
+                <select
+                  id="dc-hist-iv"
+                  value={histInterval}
+                  onChange={(e) => {
+                    const iv = e.target.value as 'hour' | 'raw';
+                    setHistInterval(iv);
+                    loadHistoryPreview(histAnalogId, histStart, histEnd, unitMode, iv);
+                  }}
+                  className="min-h-[38px] rounded-xl border border-[var(--sp-border-strong)] bg-[var(--sp-surface)] px-2.5 text-xs text-[var(--sp-text)]"
+                >
+                  <option value="hour">{tx('Per-Jam (Ringkas)', 'Hourly')}</option>
+                  <option value="raw">Raw (Detik/Menit)</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadHistoryPreview()}
+                className="sp-cobalt-btn min-h-[38px] rounded-full px-4 text-xs font-semibold"
+              >
+                {tx('Tampilkan', 'Load')}
+              </button>
             </div>
-          </div>
+          )}
 
           <pre className="flex-1 min-h-[420px] max-h-[620px] overflow-auto rounded-2xl border border-[var(--sp-border)] bg-[var(--sp-surface-2)] p-4 font-mono text-[11.5px] leading-relaxed text-[var(--sp-text)]">
             {previewJson || '// Memuat preview...'}
